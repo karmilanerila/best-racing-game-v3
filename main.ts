@@ -6,7 +6,7 @@
 // MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -17,14 +17,18 @@ import {
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const gameDir = join(here, "game");
+const shotsDir = join(here, "screenshots");
+if (!existsSync(gameDir)) {
+  console.error("main.ts: game/ is missing beside main.ts — nothing to hand in");
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
-cpSync(join(here, "game"), join(out, "game"), { recursive: true });
-if (existsSync(join(here, "screenshots"))) {
+cpSync(gameDir, join(out, "game"), { recursive: true });
+if (existsSync(shotsDir)) {
   mkdirSync(join(out, "screenshots"), { recursive: true });
-  cpSync(join(here, "screenshots"), join(out, "screenshots"), {
-    recursive: true,
-  });
+  cpSync(shotsDir, join(out, "screenshots"), { recursive: true });
 }
 
 // The scorer's own caps: only text_max_bytes shapes the bytes; the rest
@@ -40,7 +44,8 @@ const caps: DossierCaps = {
 
 try {
   writeFileSync(join(out, "dossier.json"), buildDossier(out, caps));
-  console.log("dossier.json written to " + out);
+  const dossierBytes = statSync(join(out, "dossier.json")).size;
+  console.log(`dossier.json written to ${out} (${dossierBytes.toLocaleString("en-US")} bytes)`);
 } catch (err) {
   if (err instanceof DossierError) {
     console.error("dossier refused: " + err.message);
